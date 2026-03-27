@@ -146,6 +146,21 @@ func RegisterGatewayRoutes(
 		soraV1.GET("/models", h.Gateway.Models)
 	}
 
+	copilotV1 := r.Group("/copilot/v1")
+	copilotV1.Use(bodyLimit)
+	copilotV1.Use(clientRequestID)
+	copilotV1.Use(opsErrorLogger)
+	copilotV1.Use(endpointNorm)
+	copilotV1.Use(middleware.ForcePlatform(service.PlatformCopilot))
+	copilotV1.Use(gin.HandlerFunc(apiKeyAuth))
+	copilotV1.Use(requireGroupAnthropic)
+	{
+		copilotV1.POST("/messages", h.Gateway.CopilotMessages)
+		copilotV1.GET("/models", h.Gateway.Models)
+		copilotV1.POST("/chat/completions", h.Gateway.CopilotChatCompletions)
+		copilotV1.POST("/responses", h.Gateway.CopilotResponses)
+	}
+
 	// Sora 媒体代理（可选 API Key 验证）
 	if cfg.Gateway.SoraMediaRequireAPIKey {
 		r.GET("/sora/media/*filepath", gin.HandlerFunc(apiKeyAuth), h.SoraGateway.MediaProxy)

@@ -52,6 +52,7 @@ type AccountHandler struct {
 	rateLimitService        *service.RateLimitService
 	accountUsageService     *service.AccountUsageService
 	accountTestService      *service.AccountTestService
+	copilotGatewayService   *service.CopilotGatewayService
 	concurrencyService      *service.ConcurrencyService
 	crsSyncService          *service.CRSSyncService
 	sessionLimitCache       service.SessionLimitCache
@@ -69,6 +70,7 @@ func NewAccountHandler(
 	rateLimitService *service.RateLimitService,
 	accountUsageService *service.AccountUsageService,
 	accountTestService *service.AccountTestService,
+	copilotGatewayService *service.CopilotGatewayService,
 	concurrencyService *service.ConcurrencyService,
 	crsSyncService *service.CRSSyncService,
 	sessionLimitCache service.SessionLimitCache,
@@ -84,6 +86,7 @@ func NewAccountHandler(
 		rateLimitService:        rateLimitService,
 		accountUsageService:     accountUsageService,
 		accountTestService:      accountTestService,
+		copilotGatewayService:   copilotGatewayService,
 		concurrencyService:      concurrencyService,
 		crsSyncService:          crsSyncService,
 		sessionLimitCache:       sessionLimitCache,
@@ -586,11 +589,21 @@ func (h *AccountHandler) Update(c *gin.Context) {
 	// 确定是否跳过混合渠道检查
 	skipCheck := req.ConfirmMixedChannelRisk != nil && *req.ConfirmMixedChannelRisk
 
+	credentials := req.Credentials
+	if len(req.Credentials) > 0 {
+		existingAccount, getErr := h.adminService.GetAccount(c.Request.Context(), accountID)
+		if getErr != nil {
+			response.ErrorFrom(c, getErr)
+			return
+		}
+		credentials = normalizeCopilotUpdateCredentials(existingAccount, req.Credentials)
+	}
+
 	account, err := h.adminService.UpdateAccount(c.Request.Context(), accountID, &service.UpdateAccountInput{
 		Name:                  req.Name,
 		Notes:                 req.Notes,
 		Type:                  req.Type,
-		Credentials:           req.Credentials,
+		Credentials:           credentials,
 		Extra:                 req.Extra,
 		ProxyID:               req.ProxyID,
 		Concurrency:           req.Concurrency, // 指针类型，nil 表示未提供
@@ -620,6 +633,36 @@ func (h *AccountHandler) Update(c *gin.Context) {
 	}
 
 	response.Success(c, h.buildAccountResponseWithRuntime(c.Request.Context(), account))
+}
+
+func normalizeCopilotUpdateCredentials(account *service.Account, incoming map[string]any) map[string]any {
+	if len(incoming) == 0 {
+		return incoming
+	}
+	if account == nil || account.Platform != service.PlatformCopilot {
+		return incoming
+	}
+
+	normalized := make(map[string]any, len(incoming))
+	for k, v := range incoming {
+		normalized[k] = v
+	}
+
+	token, _ := normalized["github_token"].(string)
+	if token != service.CopilotMaskedGitHubToken {
+		return normalized
+	}
+
+	if account.Credentials == nil {
+		delete(normalized, "github_token")
+		return normalized
+	}
+	if existingToken, _ := account.Credentials["github_token"].(string); existingToken != "" {
+		normalized["github_token"] = existingToken
+		return normalized
+	}
+	delete(normalized, "github_token")
+	return normalized
 }
 
 // Delete handles deleting an account
@@ -948,6 +991,37 @@ func (h *AccountHandler) GetStats(c *gin.Context) {
 	}
 
 	response.Success(c, stats)
+}
+
+// GetCopilotQuota handles getting Copilot quota for an account.
+// GET /api/v1/admin/accounts/:id/copilot-quota
+func (h *AccountHandler) GetCopilotQuota(c *gin.Context) {
+	accountID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "Invalid account ID")
+		return
+	}
+	if h.copilotGatewayService == nil {
+		response.Error(c, http.StatusServiceUnavailable, "Copilot gateway service unavailable")
+		return
+	}
+
+	account, err := h.adminService.GetAccount(c.Request.Context(), accountID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if account == nil || account.Platform != service.PlatformCopilot {
+		response.BadRequest(c, "Account is not a Copilot account")
+		return
+	}
+
+	quota, err := h.copilotGatewayService.FetchQuota(c.Request.Context(), account)
+	if err != nil {
+		response.Error(c, http.StatusBadGateway, err.Error())
+		return
+	}
+	response.Success(c, quota)
 }
 
 // ClearError handles clearing account error
@@ -1824,6 +1898,41 @@ func (h *AccountHandler) GetAvailableModels(c *gin.Context) {
 	// Handle Sora accounts
 	if account.Platform == service.PlatformSora {
 		response.Success(c, service.DefaultSoraModels(nil))
+		return
+	}
+
+	// Handle Copilot accounts
+	if account.Platform == service.PlatformCopilot {
+		if h.copilotGatewayService != nil {
+			rawBody, err := h.copilotGatewayService.FetchModels(c.Request.Context(), account)
+			if err == nil {
+				type upstreamModel struct {
+					ID string `json:"id"`
+				}
+				type upstreamResponse struct {
+					Data []upstreamModel `json:"data"`
+				}
+				var upstream upstreamResponse
+				if json.Unmarshal(rawBody, &upstream) == nil && len(upstream.Data) > 0 {
+					type modelEntry struct {
+						ID          string `json:"id"`
+						Type        string `json:"type"`
+						DisplayName string `json:"display_name"`
+					}
+					models := make([]modelEntry, 0, len(upstream.Data))
+					for _, m := range upstream.Data {
+						models = append(models, modelEntry{
+							ID:          m.ID,
+							Type:        "model",
+							DisplayName: m.ID,
+						})
+					}
+					response.Success(c, models)
+					return
+				}
+			}
+		}
+		response.Success(c, service.CopilotAvailableModels(account))
 		return
 	}
 

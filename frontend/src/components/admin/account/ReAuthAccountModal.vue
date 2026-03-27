@@ -39,6 +39,8 @@
                     ? t('admin.accounts.geminiAccount')
                     : isAntigravity
                       ? t('admin.accounts.antigravityAccount')
+                      : isCopilot
+                        ? t('admin.accounts.copilotAccount')
                       : t('admin.accounts.claudeCodeAccount')
               }}
             </span>
@@ -118,7 +120,62 @@
         </div>
       </div>
 
+      <div v-if="isCopilot" class="space-y-4">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/20">
+          <h4 class="mb-2 font-semibold text-slate-900 dark:text-slate-100">
+            {{ t('admin.accounts.copilot.deviceFlowTitle') }}
+          </h4>
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            {{ t('admin.accounts.copilot.deviceFlowDesc') }}
+          </p>
+        </div>
+
+        <div v-if="copilotOAuth.error.value" class="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30">
+          <p class="text-sm text-red-600 dark:text-red-400">{{ copilotOAuth.error.value }}</p>
+        </div>
+
+        <div v-if="copilotOAuth.deviceCode.value" class="rounded-lg border border-slate-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-700">
+          <div class="space-y-3">
+            <div>
+              <div class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {{ t('admin.accounts.copilot.userCode') }}
+              </div>
+              <div class="mt-1 font-mono text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {{ copilotOAuth.deviceCode.value.user_code }}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {{ t('admin.accounts.copilot.verificationUri') }}
+              </div>
+              <div class="mt-1 break-all text-sm text-slate-700 dark:text-slate-300">
+                {{ copilotOAuth.deviceCode.value.verification_uri_complete || copilotOAuth.deviceCode.value.verification_uri }}
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary" @click="handleOpenCopilotVerification">
+                {{ t('admin.accounts.copilot.openVerification') }}
+              </button>
+              <button type="button" class="btn btn-primary" :disabled="copilotOAuth.loading.value" @click="handlePollCopilot">
+                {{ copilotOAuth.loading.value ? t('admin.accounts.oauth.verifying') : t('admin.accounts.copilot.checkAuthorization') }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          v-else
+          type="button"
+          class="btn btn-primary"
+          :disabled="copilotOAuth.loading.value"
+          @click="handleStartCopilotDeviceFlow"
+        >
+          {{ copilotOAuth.loading.value ? t('admin.accounts.oauth.generating') : t('admin.accounts.copilot.startDeviceFlow') }}
+        </button>
+      </div>
+
       <OAuthAuthorizationFlow
+        v-else
         ref="oauthFlowRef"
         :add-method="addMethod"
         :auth-url="currentAuthUrl"
@@ -194,6 +251,7 @@ import {
 import { useOpenAIOAuth } from '@/composables/useOpenAIOAuth'
 import { useGeminiOAuth } from '@/composables/useGeminiOAuth'
 import { useAntigravityOAuth } from '@/composables/useAntigravityOAuth'
+import { useCopilotOAuth } from '@/composables/useCopilotOAuth'
 import type { Account } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -230,6 +288,7 @@ const openaiOAuth = useOpenAIOAuth({ platform: 'openai' })
 const soraOAuth = useOpenAIOAuth({ platform: 'sora' })
 const geminiOAuth = useGeminiOAuth()
 const antigravityOAuth = useAntigravityOAuth()
+const copilotOAuth = useCopilotOAuth()
 
 // Refs
 const oauthFlowRef = ref<OAuthFlowExposed | null>(null)
@@ -245,6 +304,7 @@ const isOpenAILike = computed(() => isOpenAI.value || isSora.value)
 const isGemini = computed(() => props.account?.platform === 'gemini')
 const isAnthropic = computed(() => props.account?.platform === 'anthropic')
 const isAntigravity = computed(() => props.account?.platform === 'antigravity')
+const isCopilot = computed(() => props.account?.platform === 'copilot')
 const activeOpenAIOAuth = computed(() => (isSora.value ? soraOAuth : openaiOAuth))
 
 // Computed - current OAuth state based on platform
@@ -264,12 +324,14 @@ const currentLoading = computed(() => {
   if (isOpenAILike.value) return activeOpenAIOAuth.value.loading.value
   if (isGemini.value) return geminiOAuth.loading.value
   if (isAntigravity.value) return antigravityOAuth.loading.value
+  if (isCopilot.value) return copilotOAuth.loading.value
   return claudeOAuth.loading.value
 })
 const currentError = computed(() => {
   if (isOpenAILike.value) return activeOpenAIOAuth.value.error.value
   if (isGemini.value) return geminiOAuth.error.value
   if (isAntigravity.value) return antigravityOAuth.error.value
+  if (isCopilot.value) return copilotOAuth.error.value
   return claudeOAuth.error.value
 })
 
@@ -322,6 +384,7 @@ const resetState = () => {
   soraOAuth.resetState()
   geminiOAuth.resetState()
   antigravityOAuth.resetState()
+  copilotOAuth.resetState()
   oauthFlowRef.value?.reset()
 }
 
@@ -343,6 +406,53 @@ const handleGenerateUrl = async () => {
     await antigravityOAuth.generateAuthUrl(props.account.proxy_id)
   } else {
     await claudeOAuth.generateAuthUrl(addMethod.value, props.account.proxy_id)
+  }
+}
+
+const handleStartCopilotDeviceFlow = async () => {
+  await copilotOAuth.createDeviceCode()
+}
+
+const handleOpenCopilotVerification = () => {
+  const target = copilotOAuth.deviceCode.value?.verification_uri_complete || copilotOAuth.deviceCode.value?.verification_uri
+  if (target) {
+    window.open(target, '_blank', 'noopener,noreferrer')
+  }
+}
+
+const handlePollCopilot = async () => {
+  if (!props.account) return
+
+  const result = await copilotOAuth.pollDeviceCode()
+  if (!result) return
+  if (result.status !== 'success' || !result.access_token) {
+    if (result.status === 'pending') {
+      appStore.showInfo(t('admin.accounts.copilot.authorizationPending'))
+    } else if (result.status === 'slow_down') {
+      appStore.showWarning(t('admin.accounts.copilot.slowDown'))
+    } else if (result.status === 'error') {
+      appStore.showError(t('admin.accounts.copilot.accessDenied'))
+    }
+    return
+  }
+
+  try {
+    const currentCredentials = (props.account.credentials || {}) as Record<string, unknown>
+    const credentials: Record<string, unknown> = {
+      ...currentCredentials,
+      github_token: result.access_token
+    }
+    await adminAPI.accounts.update(props.account.id, {
+      type: 'setup-token',
+      credentials
+    })
+    const updatedAccount = await adminAPI.accounts.clearError(props.account.id)
+    appStore.showSuccess(t('admin.accounts.reAuthorizedSuccess'))
+    emit('reauthorized', updatedAccount)
+    handleClose()
+  } catch (error: any) {
+    copilotOAuth.error.value = error.response?.data?.detail || t('admin.accounts.oauth.authFailed')
+    appStore.showError(copilotOAuth.error.value)
   }
 }
 

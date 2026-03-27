@@ -65,6 +65,7 @@ func setupAccountDataRouter() (*gin.Engine, *stubAdminService) {
 		nil,
 		nil,
 		nil,
+		nil,
 	)
 
 	router.GET("/api/v1/admin/accounts/data", h.ExportData)
@@ -127,6 +128,38 @@ func TestExportDataIncludesSecrets(t *testing.T) {
 	require.Equal(t, "pass", resp.Data.Proxies[0].Password)
 	require.Len(t, resp.Data.Accounts, 1)
 	require.Equal(t, "secret", resp.Data.Accounts[0].Credentials["token"])
+}
+
+func TestExportDataIncludesCopilotGitHubToken(t *testing.T) {
+	router, adminSvc := setupAccountDataRouter()
+
+	adminSvc.accounts = []service.Account{
+		{
+			ID:       22,
+			Name:     "copilot-account",
+			Platform: service.PlatformCopilot,
+			Type:     service.AccountTypeSetupToken,
+			Credentials: map[string]any{
+				"github_token": "ghu_export_secret",
+				"base_url":     "https://copilot-proxy.example.com",
+			},
+			Concurrency: 2,
+			Priority:    10,
+			Status:      service.StatusActive,
+		},
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/data", nil)
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var resp dataResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	require.Equal(t, 0, resp.Code)
+	require.Len(t, resp.Data.Accounts, 1)
+	require.Equal(t, "ghu_export_secret", resp.Data.Accounts[0].Credentials["github_token"])
+	require.Equal(t, "https://copilot-proxy.example.com", resp.Data.Accounts[0].Credentials["base_url"])
 }
 
 func TestExportDataWithoutProxies(t *testing.T) {

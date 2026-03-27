@@ -1600,6 +1600,7 @@ export default {
         all: 'All Platforms',
         anthropic: 'Anthropic',
         openai: 'OpenAI',
+        copilot: 'Copilot',
         gemini: 'Gemini',
         antigravity: 'Antigravity',
         sora: 'Sora'
@@ -1913,6 +1914,7 @@ export default {
         anthropic: 'Anthropic',
         claude: 'Claude',
         openai: 'OpenAI',
+        copilot: 'Copilot',
         gemini: 'Gemini',
         antigravity: 'Antigravity',
         sora: 'Sora'
@@ -2191,6 +2193,29 @@ export default {
         apiKeyPassthrough: 'Auto passthrough (auth only)',
         apiKeyPassthroughDesc:
           'Only applies to Anthropic API Key accounts. When enabled, messages/count_tokens are forwarded in passthrough mode with auth replacement only, while billing/concurrency/audit and safety filtering are preserved. Disable to roll back immediately.'
+      },
+      copilot: {
+        setupTokenTitle: 'GitHub Token',
+        setupTokenDesc: 'Create a setup-token account with a GitHub token that has Copilot access. The backend will exchange it for short-lived Copilot tokens on demand.',
+        manualTokenMode: 'Manual Token',
+        deviceFlowMode: 'Device Flow',
+        githubToken: 'GitHub Token',
+        githubTokenHint: 'Enter a GitHub access token such as gho_.... Use a token from a Copilot-enabled GitHub account.',
+        pleaseEnterGitHubToken: 'Please enter GitHub Token',
+        failedToCreateDeviceCode: 'Failed to create Copilot device code',
+        failedToPollDeviceCode: 'Failed to check Copilot authorization status',
+        missingDeviceCode: 'Create a device code first',
+        deviceFlowTitle: 'GitHub Device Flow',
+        deviceFlowDesc: 'Start the flow, open GitHub, enter the device code, then come back here to check authorization.',
+        startDeviceFlow: 'Start Device Flow',
+        userCode: 'User Code',
+        verificationUri: 'Verification URL',
+        openVerification: 'Open GitHub Verification',
+        checkAuthorization: 'Check Authorization',
+        authorizationPending: 'Authorization is still pending. Finish the device flow on GitHub first.',
+        slowDown: 'Polling too quickly. Please wait and try again.',
+        deviceCodeExpired: 'The device code has expired. Start again.',
+        accessDenied: 'GitHub authorization was denied'
       },
       modelRestriction: 'Model Restriction (Optional)',
       modelWhitelist: 'Model Whitelist',
@@ -2698,6 +2723,7 @@ export default {
       soraAccount: 'Sora Account',
       geminiAccount: 'Gemini Account',
       antigravityAccount: 'Antigravity Account',
+      copilotAccount: 'Copilot Account',
       inputMethod: 'Input Method',
       reAuthorizedSuccess: 'Account re-authorized successfully',
       // Test Modal

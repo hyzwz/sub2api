@@ -18,6 +18,7 @@ type stubAdminService struct {
 	proxyCounts          []service.ProxyWithAccountCount
 	redeems              []service.RedeemCode
 	createdAccounts      []*service.CreateAccountInput
+	updatedAccounts      []*service.UpdateAccountInput
 	createdProxies       []*service.CreateProxyInput
 	updatedProxyIDs      []int64
 	updatedProxies       []*service.UpdateProxyInput
@@ -193,6 +194,12 @@ func (s *stubAdminService) ListAccounts(ctx context.Context, page, pageSize int,
 
 func (s *stubAdminService) GetAccount(ctx context.Context, id int64) (*service.Account, error) {
 	account := service.Account{ID: id, Name: "account", Status: service.StatusActive}
+	for i := range s.accounts {
+		if s.accounts[i].ID == id {
+			account = s.accounts[i]
+			break
+		}
+	}
 	return &account, nil
 }
 
@@ -217,10 +224,28 @@ func (s *stubAdminService) CreateAccount(ctx context.Context, input *service.Cre
 }
 
 func (s *stubAdminService) UpdateAccount(ctx context.Context, id int64, input *service.UpdateAccountInput) (*service.Account, error) {
+	s.mu.Lock()
+	s.updatedAccounts = append(s.updatedAccounts, input)
+	s.mu.Unlock()
 	if s.updateAccountErr != nil {
 		return nil, s.updateAccountErr
 	}
 	account := service.Account{ID: id, Name: input.Name, Status: service.StatusActive}
+	for i := range s.accounts {
+		if s.accounts[i].ID == id {
+			account = s.accounts[i]
+			break
+		}
+	}
+	if input.Name != "" {
+		account.Name = input.Name
+	}
+	if input.Type != "" {
+		account.Type = input.Type
+	}
+	if input.Credentials != nil {
+		account.Credentials = input.Credentials
+	}
 	return &account, nil
 }
 

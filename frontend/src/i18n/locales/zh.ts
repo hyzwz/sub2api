@@ -1637,6 +1637,7 @@ export default {
         all: '全部平台',
         anthropic: 'Anthropic',
         openai: 'OpenAI',
+        copilot: 'Copilot',
         gemini: 'Gemini',
         antigravity: 'Antigravity',
         sora: 'Sora'
@@ -2088,6 +2089,7 @@ export default {
         claude: 'Claude',
         openai: 'OpenAI',
         anthropic: 'Anthropic',
+        copilot: 'Copilot',
         gemini: 'Gemini',
         antigravity: 'Antigravity',
         sora: 'Sora'
@@ -2339,6 +2341,29 @@ export default {
         apiKeyPassthrough: '自动透传（仅替换认证）',
         apiKeyPassthroughDesc:
           '仅对 Anthropic API Key 生效。开启后，messages/count_tokens 请求将透传上游并仅替换认证，保留计费/并发/审计及必要安全过滤；关闭即可回滚到现有兼容链路。'
+      },
+      copilot: {
+        setupTokenTitle: 'GitHub Token',
+        setupTokenDesc: '使用带有 Copilot 权限的 GitHub token 创建 setup-token 账号，后端会在请求时自动换取短期 Copilot token。',
+        manualTokenMode: '手动填写 Token',
+        deviceFlowMode: '设备授权',
+        githubToken: 'GitHub Token',
+        githubTokenHint: '请输入 GitHub access token，例如 gho_...。建议使用专用于 Copilot 的账号 token。',
+        pleaseEnterGitHubToken: '请输入 GitHub Token',
+        failedToCreateDeviceCode: '创建 Copilot 设备授权码失败',
+        failedToPollDeviceCode: '检查 Copilot 授权状态失败',
+        missingDeviceCode: '请先创建设备授权码',
+        deviceFlowTitle: 'GitHub Device Flow',
+        deviceFlowDesc: '点击开始后，前往 GitHub 输入设备码完成授权，然后回到这里检查授权状态。',
+        startDeviceFlow: '开始设备授权',
+        userCode: '设备码',
+        verificationUri: '授权地址',
+        openVerification: '打开 GitHub 授权页',
+        checkAuthorization: '检查授权状态',
+        authorizationPending: '授权尚未完成，请先在 GitHub 页面输入设备码',
+        slowDown: '轮询过快，请稍后再试',
+        deviceCodeExpired: '设备授权码已过期，请重新开始',
+        accessDenied: 'GitHub 授权被拒绝'
       },
       modelRestriction: '模型限制（可选）',
       modelWhitelist: '模型白名单',
@@ -2831,6 +2856,7 @@ export default {
       soraAccount: 'Sora 账号',
       geminiAccount: 'Gemini 账号',
       antigravityAccount: 'Antigravity 账号',
+      copilotAccount: 'Copilot 账号',
       inputMethod: '输入方式',
       reAuthorizedSuccess: '账号重新授权成功',
       // Test Modal

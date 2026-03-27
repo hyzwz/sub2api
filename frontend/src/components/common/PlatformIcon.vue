@@ -25,6 +25,10 @@
       d="M12 2.5l2.1 4.7 5.1.5-3.9 3.4 1.2 5-4.5-2.6-4.5 2.6 1.2-5-3.9-3.4 5.1-.5L12 2.5z"
     />
   </svg>
+  <!-- GitHub Copilot logo (simplified visor mark) -->
+  <svg v-else-if="platform === 'copilot'" :class="sizeClass" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12 2c4.97 0 9 4.03 9 9v5.5a2.5 2.5 0 0 1-2.5 2.5h-1.59a2 2 0 0 1-1.41-.59l-1.2-1.2a2 2 0 0 0-1.41-.59h-1.78a2 2 0 0 0-1.41.59l-1.2 1.2a2 2 0 0 1-1.41.59H5.5A2.5 2.5 0 0 1 3 16.5V11c0-4.97 4.03-9 9-9zm-3.25 8.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm6.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm-6.72 5.4a.75.75 0 0 0-.53 1.28 5.65 5.65 0 0 0 8 0 .75.75 0 0 0-1.06-1.06 4.15 4.15 0 0 1-5.88 0 .75.75 0 0 0-.53-.22z" />
+  </svg>
   <!-- Fallback: generic platform icon -->
   <svg v-else :class="sizeClass" fill="currentColor" viewBox="0 0 24 24">
     <path

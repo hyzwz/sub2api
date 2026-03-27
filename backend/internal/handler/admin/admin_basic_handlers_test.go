@@ -2,24 +2,88 @@ package admin
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	pkgcopilot "github.com/Wei-Shaw/sub2api/internal/pkg/copilot"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
+
+type copilotOAuthTokenExchangeStub struct {
+	resp pkgcopilot.TokenExchangeResponse
+}
+
+func (s *copilotOAuthTokenExchangeStub) ExchangeToken(_ context.Context, _ string) (pkgcopilot.TokenExchangeResponse, error) {
+	return s.resp, nil
+}
+
+type adminBasicCopilotQuotaHTTPUpstreamStub struct{}
+
+func (s *adminBasicCopilotQuotaHTTPUpstreamStub) Do(_ *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body: io.NopCloser(strings.NewReader(`{
+			"quota_reset_date":"2026-03-31T00:00:00Z",
+			"quota_snapshots":{
+				"chat":{"used":1,"remaining":99,"total":100},
+				"completions":{"used":0,"remaining":20,"total":20},
+				"premium_interactions":{"used":0,"remaining":10,"total":10}
+			}
+		}`)),
+		Header: make(http.Header),
+	}, nil
+}
+
+func (s *adminBasicCopilotQuotaHTTPUpstreamStub) DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, _ bool) (*http.Response, error) {
+	return s.Do(req, proxyURL, accountID, accountConcurrency)
+}
 
 func setupAdminRouter() (*gin.Engine, *stubAdminService) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	adminSvc := newStubAdminService()
+	copilotOAuthHandler := NewCopilotOAuthHandler(service.NewCopilotOAuthService(&copilotOAuthClientHandlerStub{
+		deviceCodeResp: pkgcopilot.DeviceCodeResponse{
+			DeviceCode:      "device-123",
+			UserCode:        "ABCD-EFGH",
+			VerificationURI: "https://github.com/login/device",
+			ExpiresIn:       900,
+			Interval:        5,
+		},
+		pollResp: pkgcopilot.DevicePollResponse{
+			State: pkgcopilot.DevicePollStateAuthorized,
+			Token: &pkgcopilot.GitHubAccessTokenResponse{
+				AccessToken: "gho_123",
+				TokenType:   "bearer",
+			},
+		},
+		userResp: pkgcopilot.GitHubUser{
+			ID:    12345,
+			Login: "octocat",
+		},
+	}, "client-123", "read:user"))
+	copilotQuotaService := service.NewCopilotGatewayService(
+		service.NewCopilotTokenProvider(nil, nil, &copilotOAuthTokenExchangeStub{
+			resp: pkgcopilot.TokenExchangeResponse{
+				Token:     "copilot-short-lived",
+				ExpiresAt: 1893456000,
+			},
+		}),
+		&adminBasicCopilotQuotaHTTPUpstreamStub{},
+	)
 
 	userHandler := NewUserHandler(adminSvc, nil)
 	groupHandler := NewGroupHandler(adminSvc, nil, nil)
 	proxyHandler := NewProxyHandler(adminSvc)
 	redeemHandler := NewRedeemHandler(adminSvc, nil)
+	accountHandler := NewAccountHandler(adminSvc, nil, nil, nil, nil, nil, nil, nil, copilotQuotaService, nil, nil, nil, nil, nil)
 
 	router.GET("/api/v1/admin/users", userHandler.List)
 	router.GET("/api/v1/admin/users/:id", userHandler.GetByID)
@@ -58,6 +122,9 @@ func setupAdminRouter() (*gin.Engine, *stubAdminService) {
 	router.POST("/api/v1/admin/redeem-codes/batch-delete", redeemHandler.BatchDelete)
 	router.POST("/api/v1/admin/redeem-codes/:id/expire", redeemHandler.Expire)
 	router.GET("/api/v1/admin/redeem-codes/:id/stats", redeemHandler.GetStats)
+	router.GET("/api/v1/admin/accounts/:id/copilot-quota", accountHandler.GetCopilotQuota)
+	router.POST("/api/v1/admin/copilot/oauth/device-code", copilotOAuthHandler.CreateDeviceCode)
+	router.POST("/api/v1/admin/copilot/oauth/poll-token", copilotOAuthHandler.PollToken)
 
 	return router, adminSvc
 }
@@ -221,6 +288,56 @@ func TestProxyHandlerEndpoints(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/proxies/4/accounts", nil)
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestAdminGroupCopilotPlatform(t *testing.T) {
+	router, _ := setupAdminRouter()
+
+	body, _ := json.Marshal(map[string]any{"name": "copilot-group", "platform": "copilot", "subscription_type": "standard"})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/groups", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestCopilotOAuthHandlerEndpoints(t *testing.T) {
+	router, _ := setupAdminRouter()
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/copilot/oauth/device-code", nil)
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	body, _ := json.Marshal(map[string]any{"device_code": "device-123"})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/admin/copilot/oauth/poll-token", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestCopilotQuotaHandlerEndpoint(t *testing.T) {
+	router, adminSvc := setupAdminRouter()
+	adminSvc.accounts = []service.Account{
+		{
+			ID:       52,
+			Name:     "copilot-quota",
+			Platform: service.PlatformCopilot,
+			Type:     service.AccountTypeSetupToken,
+			Status:   service.StatusActive,
+			Credentials: map[string]any{
+				"github_token": "ghu_source",
+				"base_url":     "https://copilot-proxy.example.com",
+			},
+		},
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/52/copilot-quota", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 }

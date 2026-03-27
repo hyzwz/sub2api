@@ -70,7 +70,7 @@
       <!-- Platform Selection - Segmented Control Style -->
       <div>
         <label class="input-label">{{ t('admin.accounts.platform') }}</label>
-        <div class="mt-2 flex rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-tour="account-form-platform">
+        <div class="mt-2 flex flex-wrap rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-tour="account-form-platform">
           <button
             type="button"
             @click="form.platform = 'anthropic'"
@@ -169,6 +169,64 @@
             <Icon name="cloud" size="sm" />
             Antigravity
           </button>
+          <button
+            type="button"
+            @click="form.platform = 'copilot'"
+            :class="[
+              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
+              form.platform === 'copilot'
+                ? 'bg-white text-slate-700 shadow-sm dark:bg-dark-600 dark:text-slate-300'
+                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+            ]"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2c4.97 0 9 4.03 9 9v5.5a2.5 2.5 0 0 1-2.5 2.5h-1.59a2 2 0 0 1-1.41-.59l-1.2-1.2a2 2 0 0 0-1.41-.59h-1.78a2 2 0 0 0-1.41.59l-1.2 1.2a2 2 0 0 1-1.41.59H5.5A2.5 2.5 0 0 1 3 16.5V11c0-4.97 4.03-9 9-9zm-3.25 8.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm6.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm-6.72 5.4a.75.75 0 0 0-.53 1.28 5.65 5.65 0 0 0 8 0 .75.75 0 0 0-1.06-1.06 4.15 4.15 0 0 1-5.88 0 .75.75 0 0 0-.53-.22z" />
+            </svg>
+            Copilot
+          </button>
+        </div>
+      </div>
+
+      <div v-if="form.platform === 'copilot'">
+        <label class="input-label">{{ t('admin.accounts.accountType') }}</label>
+        <div class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/20">
+          <div class="flex items-start gap-3">
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-700 text-white dark:bg-slate-600">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2c4.97 0 9 4.03 9 9v5.5a2.5 2.5 0 0 1-2.5 2.5h-1.59a2 2 0 0 1-1.41-.59l-1.2-1.2a2 2 0 0 0-1.41-.59h-1.78a2 2 0 0 0-1.41.59l-1.2 1.2a2 2 0 0 1-1.41.59H5.5A2.5 2.5 0 0 1 3 16.5V11c0-4.97 4.03-9 9-9zm-3.25 8.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm6.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm-6.72 5.4a.75.75 0 0 0-.53 1.28 5.65 5.65 0 0 0 8 0 .75.75 0 0 0-1.06-1.06 4.15 4.15 0 0 1-5.88 0 .75.75 0 0 0-.53-.22z" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-medium text-slate-900 dark:text-slate-100">{{ t('admin.accounts.copilot.setupTokenTitle') }}</div>
+              <div class="mt-1 text-xs text-slate-600 dark:text-slate-300">{{ t('admin.accounts.copilot.setupTokenDesc') }}</div>
+            </div>
+          </div>
+          <div class="mt-4 flex gap-2">
+            <button
+              type="button"
+              @click="copilotAuthMode = 'manual'"
+              :class="[
+                'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                copilotAuthMode === 'manual'
+                  ? 'bg-slate-700 text-white dark:bg-slate-600'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-dark-700 dark:text-slate-300 dark:hover:bg-dark-600'
+              ]"
+            >
+              {{ t('admin.accounts.copilot.manualTokenMode') }}
+            </button>
+            <button
+              type="button"
+              @click="copilotAuthMode = 'device'"
+              :class="[
+                'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                copilotAuthMode === 'device'
+                  ? 'bg-slate-700 text-white dark:bg-slate-600'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-dark-700 dark:text-slate-300 dark:hover:bg-dark-600'
+              ]"
+            >
+              {{ t('admin.accounts.copilot.deviceFlowMode') }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -927,8 +985,8 @@
       </div>
 
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
-      <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
-        <div>
+      <div v-if="(form.type === 'apikey' && form.platform !== 'antigravity') || (form.platform === 'copilot' && copilotAuthMode === 'manual')" class="space-y-4">
+        <div v-if="form.platform !== 'copilot'">
           <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
           <input
             v-model="apiKeyBaseUrl"
@@ -945,7 +1003,9 @@
           <p class="input-hint">{{ form.platform === 'sora' ? t('admin.accounts.soraUpstreamBaseUrlHint') : baseUrlHint }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.apiKeyRequired') }}</label>
+          <label class="input-label">
+            {{ form.platform === 'copilot' ? t('admin.accounts.copilot.githubToken') : t('admin.accounts.apiKeyRequired') }}
+          </label>
           <input
             v-model="apiKeyValue"
             type="password"
@@ -954,12 +1014,16 @@
             :placeholder="
               form.platform === 'openai'
                 ? 'sk-proj-...'
+                : form.platform === 'copilot'
+                  ? 'gho_...'
                 : form.platform === 'gemini'
                   ? 'AIza...'
                   : 'sk-ant-...'
             "
           />
-          <p class="input-hint">{{ apiKeyHint }}</p>
+          <p class="input-hint">
+            {{ form.platform === 'copilot' ? t('admin.accounts.copilot.githubTokenHint') : apiKeyHint }}
+          </p>
         </div>
 
         <!-- Gemini API Key tier selection -->
@@ -2492,7 +2556,62 @@
 
     <!-- Step 2: OAuth Authorization -->
     <div v-else class="space-y-5">
+      <div v-if="form.platform === 'copilot'" class="space-y-4">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/20">
+          <h4 class="mb-2 font-semibold text-slate-900 dark:text-slate-100">
+            {{ t('admin.accounts.copilot.deviceFlowTitle') }}
+          </h4>
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            {{ t('admin.accounts.copilot.deviceFlowDesc') }}
+          </p>
+        </div>
+
+        <div v-if="copilotOAuth.error.value" class="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30">
+          <p class="text-sm text-red-600 dark:text-red-400">{{ copilotOAuth.error.value }}</p>
+        </div>
+
+        <div v-if="copilotOAuth.deviceCode.value" class="rounded-lg border border-slate-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-700">
+          <div class="space-y-3">
+            <div>
+              <div class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {{ t('admin.accounts.copilot.userCode') }}
+              </div>
+              <div class="mt-1 font-mono text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {{ copilotOAuth.deviceCode.value.user_code }}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {{ t('admin.accounts.copilot.verificationUri') }}
+              </div>
+              <div class="mt-1 break-all text-sm text-slate-700 dark:text-slate-300">
+                {{ copilotOAuth.deviceCode.value.verification_uri_complete || copilotOAuth.deviceCode.value.verification_uri }}
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary" @click="handleOpenCopilotVerification">
+                {{ t('admin.accounts.copilot.openVerification') }}
+              </button>
+              <button type="button" class="btn btn-primary" :disabled="copilotOAuth.loading.value" @click="handlePollCopilotCreate">
+                {{ copilotOAuth.loading.value ? t('admin.accounts.oauth.verifying') : t('admin.accounts.copilot.checkAuthorization') }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          v-else
+          type="button"
+          class="btn btn-primary"
+          :disabled="copilotOAuth.loading.value"
+          @click="handleStartCopilotDeviceFlow"
+        >
+          {{ copilotOAuth.loading.value ? t('admin.accounts.oauth.generating') : t('admin.accounts.copilot.startDeviceFlow') }}
+        </button>
+      </div>
+
       <OAuthAuthorizationFlow
+        v-else
         ref="oauthFlowRef"
         :add-method="form.platform === 'anthropic' ? addMethod : 'oauth'"
         :auth-url="currentAuthUrl"
@@ -2852,6 +2971,7 @@ import {
 import { useOpenAIOAuth } from '@/composables/useOpenAIOAuth'
 import { useGeminiOAuth } from '@/composables/useGeminiOAuth'
 import { useAntigravityOAuth } from '@/composables/useAntigravityOAuth'
+import { useCopilotOAuth } from '@/composables/useCopilotOAuth'
 import type {
   Proxy,
   AdminGroup,
@@ -2901,6 +3021,7 @@ const oauthStepTitle = computed(() => {
   if (form.platform === 'openai' || form.platform === 'sora') return t('admin.accounts.oauth.openai.title')
   if (form.platform === 'gemini') return t('admin.accounts.oauth.gemini.title')
   if (form.platform === 'antigravity') return t('admin.accounts.oauth.antigravity.title')
+  if (form.platform === 'copilot') return t('admin.accounts.copilot.deviceFlowTitle')
   return t('admin.accounts.oauth.title')
 })
 
@@ -2937,6 +3058,7 @@ const openaiOAuth = useOpenAIOAuth({ platform: 'openai' }) // For OpenAI OAuth
 const soraOAuth = useOpenAIOAuth({ platform: 'sora' }) // For Sora OAuth
 const geminiOAuth = useGeminiOAuth() // For Gemini OAuth
 const antigravityOAuth = useAntigravityOAuth() // For Antigravity OAuth
+const copilotOAuth = useCopilotOAuth() // For Copilot device OAuth
 const activeOpenAIOAuth = computed(() => (form.platform === 'sora' ? soraOAuth : openaiOAuth))
 
 // Computed: current OAuth state for template binding
@@ -3044,6 +3166,7 @@ const getAntigravityModelMappingKey = createStableObjectKeyResolver<ModelMapping
 const getTempUnschedRuleKey = createStableObjectKeyResolver<TempUnschedRuleForm>('create-temp-unsched-rule')
 const geminiOAuthType = ref<'code_assist' | 'google_one' | 'ai_studio'>('google_one')
 const geminiAIStudioOAuthEnabled = ref(false)
+const copilotAuthMode = ref<'manual' | 'device'>('manual')
 
 function buildAntigravityExtra(): Record<string, unknown> | undefined {
   const extra: Record<string, unknown> = {}
@@ -3204,6 +3327,9 @@ const form = reactive({
 
 // Helper to check if current type needs OAuth flow
 const isOAuthFlow = computed(() => {
+  if (form.platform === 'copilot') {
+    return copilotAuthMode.value === 'device'
+  }
   // Antigravity upstream 类型不需要 OAuth 流程
   if (form.platform === 'antigravity' && antigravityAccountType.value === 'upstream') {
     return false
@@ -3269,6 +3395,10 @@ watch(
 watch(
   [accountCategory, addMethod, antigravityAccountType, soraAccountType],
   ([category, method, agType, soraType]) => {
+    if (form.platform === 'copilot') {
+      form.type = 'setup-token'
+      return
+    }
     // Antigravity upstream 类型（实际创建为 apikey）
     if (form.platform === 'antigravity' && agType === 'upstream') {
       form.type = 'apikey'
@@ -3341,6 +3471,12 @@ watch(
       form.type = 'oauth'
       soraAccountType.value = 'oauth'
     }
+    if (newPlatform === 'copilot') {
+      accountCategory.value = 'oauth-based'
+      addMethod.value = 'setup-token'
+      form.type = 'setup-token'
+      copilotAuthMode.value = 'manual'
+    }
     if (newPlatform !== 'openai') {
       openaiPassthroughEnabled.value = false
       openaiOAuthResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
@@ -3356,6 +3492,7 @@ watch(
     soraOAuth.resetState()
     geminiOAuth.resetState()
     antigravityOAuth.resetState()
+    copilotOAuth.resetState()
   }
 )
 
@@ -3758,11 +3895,13 @@ const resetForm = () => {
   geminiTierGoogleOne.value = 'google_one_free'
   geminiTierGcp.value = 'gcp_standard'
   geminiTierAIStudio.value = 'aistudio_free'
+  copilotAuthMode.value = 'manual'
   oauth.resetState()
   openaiOAuth.resetState()
   soraOAuth.resetState()
   geminiOAuth.resetState()
   antigravityOAuth.resetState()
+  copilotOAuth.resetState()
   oauthFlowRef.value?.reset()
   antigravityMixedChannelConfirmed.value = false
   clearMixedChannelDialog()
@@ -3964,6 +4103,34 @@ const handleSubmit = async () => {
     return
   }
 
+  if (form.platform === 'copilot') {
+    if (!form.name.trim()) {
+      appStore.showError(t('admin.accounts.pleaseEnterAccountName'))
+      return
+    }
+    if (copilotAuthMode.value === 'device') {
+      appStore.showError(t('admin.accounts.copilot.startDeviceFlow'))
+      return
+    }
+    if (!apiKeyValue.value.trim()) {
+      appStore.showError(t('admin.accounts.copilot.pleaseEnterGitHubToken'))
+      return
+    }
+
+    const credentials: Record<string, unknown> = {
+      github_token: apiKeyValue.value.trim()
+    }
+    const modelMapping = buildModelMappingObject(
+      modelRestrictionMode.value, allowedModels.value, modelMappings.value
+    )
+    if (modelMapping) {
+      credentials.model_mapping = modelMapping
+    }
+
+    await createAccountAndFinish('copilot', 'setup-token', credentials)
+    return
+  }
+
   // For Antigravity upstream type, create directly
   if (form.platform === 'antigravity' && antigravityAccountType.value === 'upstream') {
     if (!form.name.trim()) {
@@ -4081,7 +4248,62 @@ const goBackToBasicInfo = () => {
   soraOAuth.resetState()
   geminiOAuth.resetState()
   antigravityOAuth.resetState()
+  copilotOAuth.resetState()
   oauthFlowRef.value?.reset()
+}
+
+const handleStartCopilotDeviceFlow = async () => {
+  await copilotOAuth.createDeviceCode()
+}
+
+const handleOpenCopilotVerification = () => {
+  const target =
+    copilotOAuth.deviceCode.value?.verification_uri_complete ||
+    copilotOAuth.deviceCode.value?.verification_uri
+  if (target) {
+    window.open(target, '_blank', 'noopener,noreferrer')
+  }
+}
+
+const handlePollCopilotCreate = async () => {
+  const result = await copilotOAuth.pollDeviceCode()
+  if (!result) {
+    return
+  }
+
+  if (result.status === 'pending') {
+    appStore.showInfo(t('admin.accounts.copilot.authorizationPending'))
+    return
+  }
+  if (result.status === 'slow_down') {
+    appStore.showWarning(t('admin.accounts.copilot.slowDown'))
+    return
+  }
+  if (result.status === 'error') {
+    appStore.showError(t('admin.accounts.copilot.accessDenied'))
+    return
+  }
+  if (result.status !== 'success' || !result.access_token) {
+    return
+  }
+
+  if (!form.name.trim()) {
+    appStore.showError(t('admin.accounts.pleaseEnterAccountName'))
+    step.value = 1
+    return
+  }
+
+  const credentials: Record<string, unknown> = {
+    github_token: result.access_token
+  }
+  const modelMapping = buildModelMappingObject(
+    modelRestrictionMode.value, allowedModels.value, modelMappings.value
+  )
+  if (modelMapping) {
+    credentials.model_mapping = modelMapping
+  }
+
+  await createAccountAndFinish('copilot', 'setup-token', credentials)
 }
 
 const handleGenerateUrl = async () => {

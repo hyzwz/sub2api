@@ -190,13 +190,17 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 	if a == nil {
 		return nil
 	}
+	credentials := cloneAccountCredentials(a.Credentials)
+	if a.Platform == service.PlatformCopilot {
+		maskCopilotGitHubToken(credentials)
+	}
 	out := &Account{
 		ID:                      a.ID,
 		Name:                    a.Name,
 		Notes:                   a.Notes,
 		Platform:                a.Platform,
 		Type:                    a.Type,
-		Credentials:             a.Credentials,
+		Credentials:             credentials,
 		Extra:                   a.Extra,
 		ProxyID:                 a.ProxyID,
 		Concurrency:             a.Concurrency,
@@ -317,6 +321,28 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 	}
 
 	return out
+}
+
+func cloneAccountCredentials(src map[string]any) map[string]any {
+	if src == nil {
+		return nil
+	}
+	dst := make(map[string]any, len(src))
+	for k, v := range src {
+		dst[k] = v
+	}
+	return dst
+}
+
+func maskCopilotGitHubToken(credentials map[string]any) {
+	if credentials == nil {
+		return
+	}
+	token, _ := credentials["github_token"].(string)
+	if token == "" {
+		return
+	}
+	credentials["github_token"] = service.CopilotMaskedGitHubToken
 }
 
 func AccountFromService(a *service.Account) *Account {

@@ -151,6 +151,9 @@ func (h *AccountHandler) ExportData(c *gin.Context) {
 			Notes:              acc.Notes,
 			Platform:           acc.Platform,
 			Type:               acc.Type,
+			// Export preserves raw credentials for all platforms, including Copilot.
+			// Admin read APIs mask Copilot github_token, but data export intentionally
+			// remains a full-fidelity backup/import format in this fork.
 			Credentials:        acc.Credentials,
 			Extra:              acc.Extra,
 			ProxyKey:           proxyKey,

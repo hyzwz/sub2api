@@ -255,6 +255,10 @@ type ClaudeUsageFetcher interface {
 	FetchUsageWithOptions(ctx context.Context, opts *ClaudeUsageFetchOptions) (*ClaudeUsageResponse, error)
 }
 
+type CopilotUsageFetcher interface {
+	FetchUsage(ctx context.Context, account *Account) (*UsageInfo, error)
+}
+
 // AccountUsageService 账号使用量查询服务
 type AccountUsageService struct {
 	accountRepo             AccountRepository
@@ -262,6 +266,7 @@ type AccountUsageService struct {
 	usageFetcher            ClaudeUsageFetcher
 	geminiQuotaService      *GeminiQuotaService
 	antigravityQuotaFetcher *AntigravityQuotaFetcher
+	copilotUsageFetcher     CopilotUsageFetcher
 	cache                   *UsageCache
 	identityCache           IdentityCache
 }
@@ -273,6 +278,7 @@ func NewAccountUsageService(
 	usageFetcher ClaudeUsageFetcher,
 	geminiQuotaService *GeminiQuotaService,
 	antigravityQuotaFetcher *AntigravityQuotaFetcher,
+	copilotUsageFetcher CopilotUsageFetcher,
 	cache *UsageCache,
 	identityCache IdentityCache,
 ) *AccountUsageService {
@@ -282,6 +288,7 @@ func NewAccountUsageService(
 		usageFetcher:            usageFetcher,
 		geminiQuotaService:      geminiQuotaService,
 		antigravityQuotaFetcher: antigravityQuotaFetcher,
+		copilotUsageFetcher:     copilotUsageFetcher,
 		cache:                   cache,
 		identityCache:           identityCache,
 	}
@@ -399,6 +406,17 @@ func (s *AccountUsageService) GetUsage(ctx context.Context, accountID int64) (*U
 
 		s.tryClearRecoverableAccountError(ctx, account)
 		return usage, nil
+	}
+
+	if account.Platform == PlatformCopilot {
+		if s.copilotUsageFetcher != nil {
+			usage, err := s.copilotUsageFetcher.FetchUsage(ctx, account)
+			if err == nil && usage != nil {
+				return usage, nil
+			}
+		}
+		now := time.Now()
+		return &UsageInfo{UpdatedAt: &now}, nil
 	}
 
 	// Setup Token账号：根据session_window推算（没有profile scope，无法调用usage API）

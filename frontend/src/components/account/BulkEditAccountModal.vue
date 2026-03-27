@@ -32,7 +32,7 @@
       </div>
 
       <!-- Base URL (API Key only) -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+      <div v-if="!allCopilotSetupToken" class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <div class="mb-3 flex items-center justify-between">
           <label
             id="bulk-edit-base-url-label"
@@ -61,6 +61,38 @@
         />
         <p class="input-hint">
           {{ t('admin.accounts.bulkEdit.baseUrlNotice') }}
+        </p>
+      </div>
+
+      <div v-if="allCopilotSetupToken" class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="mb-3 flex items-center justify-between">
+          <label
+            id="bulk-edit-github-token-label"
+            class="input-label mb-0"
+            for="bulk-edit-github-token-enabled"
+          >
+            {{ t('admin.accounts.copilot.githubToken') }}
+          </label>
+          <input
+            v-model="enableGitHubToken"
+            id="bulk-edit-github-token-enabled"
+            type="checkbox"
+            aria-controls="bulk-edit-github-token"
+            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+          />
+        </div>
+        <input
+          v-model="githubToken"
+          id="bulk-edit-github-token"
+          type="password"
+          :disabled="!enableGitHubToken"
+          class="input font-mono"
+          :class="!enableGitHubToken && 'cursor-not-allowed opacity-50'"
+          placeholder="gho_..."
+          aria-labelledby="bulk-edit-github-token-label"
+        />
+        <p class="input-hint">
+          {{ t('admin.accounts.copilot.githubTokenHint') }}
         </p>
       </div>
 
@@ -852,6 +884,14 @@ const allAnthropicOAuthOrSetupToken = computed(() => {
   )
 })
 
+const allCopilotSetupToken = computed(() => {
+  return (
+    props.selectedPlatforms.length === 1 &&
+    props.selectedPlatforms[0] === 'copilot' &&
+    props.selectedTypes.every(t => t === 'setup-token')
+  )
+})
+
 const filteredPresets = computed(() => {
   if (props.selectedPlatforms.length === 0) return []
 
@@ -876,6 +916,7 @@ interface ModelMapping {
 
 // State - field enable flags
 const enableBaseUrl = ref(false)
+const enableGitHubToken = ref(false)
 const enableModelRestriction = ref(false)
 const enableCustomErrorCodes = ref(false)
 const enableInterceptWarmup = ref(false)
@@ -894,6 +935,7 @@ const showMixedChannelWarning = ref(false)
 const mixedChannelWarningMessage = ref('')
 const pendingUpdatesForConfirm = ref<Record<string, unknown> | null>(null)
 const baseUrl = ref('')
+const githubToken = ref('')
 const modelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
 const allowedModels = ref<string[]>([])
 const modelMappings = ref<ModelMapping[]>([])
@@ -1053,6 +1095,16 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
       credentials.base_url = baseUrlValue
       credentialsChanged = true
     }
+  }
+
+  if (enableGitHubToken.value) {
+    const githubTokenValue = githubToken.value.trim()
+    if (!githubTokenValue) {
+      appStore.showError(t('admin.accounts.copilot.pleaseEnterGitHubToken'))
+      return null
+    }
+    credentials.github_token = githubTokenValue
+    credentialsChanged = true
   }
 
   if (enableModelRestriction.value) {

@@ -7,6 +7,24 @@ import (
 	"time"
 )
 
+type accountUsageCopilotRepoStub struct {
+	stubOpenAIAccountRepo
+	account *Account
+}
+
+func (r *accountUsageCopilotRepoStub) GetByID(_ context.Context, _ int64) (*Account, error) {
+	return r.account, nil
+}
+
+type copilotUsageFetcherStub struct {
+	usage *UsageInfo
+	err   error
+}
+
+func (f *copilotUsageFetcherStub) FetchUsage(_ context.Context, _ *Account) (*UsageInfo, error) {
+	return f.usage, f.err
+}
+
 type accountUsageCodexProbeRepo struct {
 	stubOpenAIAccountRepo
 	updateExtraCh chan map[string]any
@@ -198,4 +216,44 @@ func TestBuildCodexUsageProgressFromExtra_ZerosExpiredWindow(t *testing.T) {
 			t.Fatalf("expected Utilization=0 for expired 7d window, got %v", progress.Utilization)
 		}
 	})
+}
+
+func TestAccountUsageService_GetUsage_CopilotReturnsUsageInfo(t *testing.T) {
+	t.Parallel()
+
+	repo := &accountUsageCopilotRepoStub{
+		account: &Account{
+			ID:       501,
+			Platform: PlatformCopilot,
+			Type:     AccountTypeSetupToken,
+			Status:   StatusActive,
+			Credentials: map[string]any{
+				"github_token": "ghu_source",
+			},
+		},
+	}
+
+	expectedReset := time.Now().Add(30 * time.Minute).UTC().Truncate(time.Second)
+	svc := NewAccountUsageService(repo, nil, nil, nil, nil, &copilotUsageFetcherStub{
+		usage: &UsageInfo{
+			FiveHour: &UsageProgress{
+				Utilization:      12,
+				RemainingSeconds: 1800,
+				ResetsAt:         &expectedReset,
+			},
+		},
+	}, NewUsageCache(), nil)
+	usage, err := svc.GetUsage(context.Background(), 501)
+	if err != nil {
+		t.Fatalf("GetUsage() error = %v", err)
+	}
+	if usage == nil {
+		t.Fatal("expected non-nil usage for copilot account")
+	}
+	if usage.FiveHour == nil {
+		t.Fatal("expected copilot usage fetcher result to populate five_hour")
+	}
+	if usage.FiveHour.Utilization != 12 {
+		t.Fatalf("five_hour.utilization = %v, want 12", usage.FiveHour.Utilization)
+	}
 }

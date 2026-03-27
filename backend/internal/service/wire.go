@@ -124,6 +124,27 @@ func ProvideAntigravityTokenProvider(
 	return p
 }
 
+// ProvideCopilotTokenProvider creates CopilotTokenProvider.
+func ProvideCopilotTokenProvider(
+	accountRepo AccountRepository,
+	tokenCache GeminiTokenCache,
+) *CopilotTokenProvider {
+	return NewCopilotTokenProvider(accountRepo, tokenCache, nil)
+}
+
+// ProvideCopilotOAuthService creates CopilotOAuthService with default client settings.
+func ProvideCopilotOAuthService() *CopilotOAuthService {
+	return NewCopilotOAuthService(nil, "", "")
+}
+
+// ProvideCopilotGatewayService creates CopilotGatewayService.
+func ProvideCopilotGatewayService(
+	copilotTokenProvider *CopilotTokenProvider,
+	httpUpstream HTTPUpstream,
+) *CopilotGatewayService {
+	return NewCopilotGatewayService(copilotTokenProvider, httpUpstream)
+}
+
 // ProvideDashboardAggregationService 创建并启动仪表盘聚合服务
 func ProvideDashboardAggregationService(repo DashboardAggregationRepository, timingWheel *TimingWheelService, cfg *config.Config) *DashboardAggregationService {
 	svc := NewDashboardAggregationService(repo, timingWheel, cfg)
@@ -433,6 +454,8 @@ var ProviderSet = wire.NewSet(
 	NewOpenAIGatewayService,
 	NewOAuthService,
 	NewOpenAIOAuthService,
+	ProvideCopilotOAuthService,
+	ProvideCopilotGatewayService,
 	NewGeminiOAuthService,
 	NewGeminiQuotaService,
 	NewCompositeTokenCacheInvalidator,
@@ -442,6 +465,7 @@ var ProviderSet = wire.NewSet(
 	ProvideGeminiTokenProvider,
 	NewGeminiMessagesCompatService,
 	ProvideAntigravityTokenProvider,
+	ProvideCopilotTokenProvider,
 	ProvideOpenAITokenProvider,
 	ProvideClaudeTokenProvider,
 	NewAntigravityGatewayService,

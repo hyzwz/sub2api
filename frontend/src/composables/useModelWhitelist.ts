@@ -47,6 +47,14 @@ export const claudeModels = [
   'claude-2.1', 'claude-2.0', 'claude-instant-1.2'
 ]
 
+const copilotModels = [
+  'claude-3.5-sonnet',
+  'claude-3.7-sonnet',
+  'claude-sonnet-4',
+  'claude-sonnet-4.5',
+  'claude-opus-4.1'
+]
+
 // Google Gemini
 const geminiModels = [
   // Keep in sync with backend curated Gemini lists.
@@ -382,6 +390,7 @@ export const commonErrorCodes = [
 export function getModelsByPlatform(platform: string): string[] {
   switch (platform) {
     case 'openai': return openaiModels
+    case 'copilot': return copilotModels
     case 'anthropic':
     case 'claude': return claudeModels
     case 'gemini': return geminiModels
